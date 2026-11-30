@@ -1,106 +1,313 @@
 
-<!
-    </button>
-  </div>
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thicha Star Club</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:20px;font-family:Arial,sans-serif;background:linear-gradient(135deg,#e8f3ff,#fff3fa);color:#26345b;min-height:100vh}
+.container{max-width:600px;margin:auto}
+.card{background:white;border-radius:24px;padding:24px;margin:14px 0;box-shadow:0 8px 25px #9db5d633}
+h1,h2{text-align:center;color:#526bd8}
+.subtitle{text-align:center;color:#7885a8}
+input{width:100%;padding:14px;margin:8px 0;border:1px solid #ccd5e8;border-radius:12px;font-size:16px}
+button{border:0;border-radius:14px;padding:14px 20px;font-size:18px;font-weight:bold;cursor:pointer;background:#647ce8;color:white;margin:6px 0}
+button:disabled{opacity:.5}
+.main-btn{width:100%}
+.answer-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.answer-grid button{background:#e9efff;color:#4056b5;font-size:24px}
+.question{text-align:center;font-size:42px;font-weight:bold;padding:25px 5px;color:#536bd5}
+.message{text-align:center;font-size:18px;font-weight:bold;min-height:28px}
+.stars{text-align:center;background:#fff5cf;border-radius:18px;padding:15px;font-size:22px}
+.progress{height:12px;background:#e7eaf5;border-radius:20px;overflow:hidden;margin:15px 0}
+.bar{height:100%;width:0;background:#65c9a5}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="card">
+<h1>🌟 Thicha Star Club 🌟</h1>
+<p class="subtitle">สนุกกับการเรียนรู้ เก็บดาว แลกรางวัล</p>
+<div class="stars">⭐ คะแนนสะสม <strong id="points">0</strong> คะแนน</div>
+<p id="welcome" class="subtitle"></p>
+</div>
+
+<div class="card" id="login">
+<h2>เข้าสู่ระบบสมาชิก</h2>
+<p class="subtitle">เข้าสู่ระบบด้วยบัญชีของธิชา</p>
+<input id="email" type="email" placeholder="อีเมล">
+<input id="password" type="password" placeholder="รหัสผ่าน">
+<button class="main-btn" onclick="loginUser()">เข้าสู่ระบบ</button>
+<p id="loginMessage" class="message"></p>
+</div>
+
+<div class="card hidden" id="home">
+<h2>สวัสดีค่ะ ธิชา 💖</h2>
+<p class="message">พร้อมเล่นเกมคณิตศาสตร์หรือยังเอ่ย?</p>
+<p class="subtitle">เกมบวก–ลบเลข 1–20 จำนวน 10 ข้อ</p>
+<button class="main-btn" onclick="startGame()">🎮 เริ่มเล่นเกม</button>
+<button class="main-btn" onclick="logoutUser()">ออกจากระบบ</button>
+</div>
+
+<div class="card hidden" id="game">
+<p class="subtitle" id="number">ข้อ 1 จาก 10</p>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<div class="question" id="question"></div>
+<div class="answer-grid" id="answers"></div>
+<p class="message" id="feedback"></p>
+</div>
+
+<div class="card hidden" id="result">
+<h2>🎉 เก่งมากเลยธิชา!</h2>
+<p class="message" id="summary"></p>
+<p class="message" id="earned"></p>
+<button class="main-btn" onclick="startGame()">🔄 เล่นอีกครั้ง</button>
+<button class="main-btn" onclick="goHome()">🏠 กลับหน้าหลัก</button>
+</div>
 
 </div>
 
 <script>
-let questions=[];
-let current=0;
-let correct=0;
-let points=0;
-let locked=false;
+const SUPABASE_URL = "https://ndgmcywsxtmfjlsfhmyh.supabase.co";
+const SUPABASE_KEY = "sb_publishable_bm3PYCefWFsLnz12uqs0jg_EjJ9bq9V";
+const GAME_ID = "ea26b73d-91bb-489e-884f-69b3ddb02ee8";
 
-function makeQuestion(){
-  const add=Math.random()<0.5;
-  let a,b,answer,sign;
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-  if(add){
-    a=Math.floor(Math.random()*11)+1;
-    b=Math.floor(Math.random()*(20-a))+1;
-    answer=a+b;
-    sign="+";
-  }else{
-    a=Math.floor(Math.random()*19)+2;
-    b=Math.floor(Math.random()*(a-1))+1;
-    answer=a-b;
-    sign="−";
-  }
-  return {text:`${a} ${sign} ${b} = ?`,answer};
+let questions = [];
+let answers = [];
+let current = 0;
+let correct = 0;
+let locked = false;
+
+function show(id){
+  ["login","home","game","result"].forEach(x=>{
+    document.getElementById(x).classList.add("hidden");
+  });
+  document.getElementById(id).classList.remove("hidden");
 }
 
-function startGame(){
-  questions=Array.from({length:10},makeQuestion);
-  current=0;
-  correct=0;
-  locked=false;
-  document.getElementById("home").classList.add("hidden");
-  document.getElementById("result").classList.add("hidden");
-  document.getElementById("game").classList.remove("hidden");
+async function loginUser(){
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const msg = document.getElementById("loginMessage");
+
+  msg.textContent = "กำลังเข้าสู่ระบบ...";
+
+  const {data,error} = await db.auth.signInWithPassword({
+    email,password
+  });
+
+  if(error){
+    msg.textContent = "เข้าสู่ระบบไม่สำเร็จ: " + error.message;
+    return;
+  }
+
+  await loadProfile();
+}
+
+async function loadProfile(){
+  const {data:{user}} = await db.auth.getUser();
+
+  if(!user){
+    show("login");
+    return;
+  }
+
+  const {data,error} = await db
+    .from("profiles")
+    .select("display_name,role,points")
+    .eq("id",user.id)
+    .single();
+
+  if(error){
+    alert("อ่านข้อมูลสมาชิกไม่สำเร็จ: " + error.message);
+    return;
+  }
+
+  if(data.role !== "student"){
+    alert("บัญชีนี้ไม่ใช่บัญชีนักเรียน");
+    return;
+  }
+
+  document.getElementById("welcome").textContent =
+    "ยินดีต้อนรับ " + data.display_name;
+
+  document.getElementById("points").textContent =
+    data.points || 0;
+
+  show("home");
+}
+
+async function logoutUser(){
+  await db.auth.signOut();
+  show("login");
+}
+
+async function startGame(){
+  const btn = document.querySelector("#home button");
+  btn.disabled = true;
+
+  const {data,error} = await db.rpc(
+    "get_random_game_questions",
+    {p_game_id:GAME_ID}
+  );
+
+  btn.disabled = false;
+
+  if(error){
+    alert("โหลดโจทย์ไม่สำเร็จ: " + error.message);
+    return;
+  }
+
+  if(!data || data.length !== 10){
+    alert("ไม่พบโจทย์ครบ 10 ข้อ กรุณาตรวจสอบข้อมูลเกม");
+    return;
+  }
+
+  questions = data;
+  answers = [];
+  current = 0;
+  correct = 0;
+
+  show("game");
   showQuestion();
 }
 
-function showQuestion(){
-  locked=false;
-  const q=questions[current];
-  document.getElementById("number").textContent=
-    `ข้อ ${current+1} จาก 10`;
-  document.getElementById("bar").style.width=
-    `${current*10}%`;
-  document.getElementById("question").textContent=q.text;
-  document.getElementById("feedback").textContent="";
+function getAnswer(text){
+  const match = text.match(/(\d+)\s*([+-])\s*(\d+)/);
+  if(!match) return null;
 
-  let choices=new Set([q.answer]);
-  while(choices.size<4){
-    let n=q.answer+Math.floor(Math.random()*9)-4;
-    if(n>=0 && n<=20) choices.add(n);
+  const a = Number(match[1]);
+  const b = Number(match[3]);
+
+  return match[2] === "+" ? a+b : a-b;
+}
+
+function showQuestion(){
+  locked = false;
+
+  const q = questions[current];
+
+  document.getElementById("number").textContent =
+    `ข้อ ${current+1} จาก 10`;
+
+  document.getElementById("bar").style.width =
+    `${current*10}%`;
+
+  document.getElementById("question").textContent =
+    q.question_text;
+
+  document.getElementById("feedback").textContent = "";
+
+  const answer = getAnswer(q.question_text);
+
+  if(answer === null){
+    alert("รูปแบบโจทย์ไม่รองรับ: " + q.question_text);
+    return;
   }
 
-  const list=[...choices].sort(()=>Math.random()-.5);
-  const area=document.getElementById("answers");
-  area.innerHTML="";
+  const choices = new Set([answer]);
+
+  while(choices.size < 4){
+    const n = answer + Math.floor(Math.random()*9)-4;
+    if(n >= 0 && n <= 20) choices.add(n);
+  }
+
+  const list = [...choices].sort(()=>Math.random()-0.5);
+  const area = document.getElementById("answers");
+  area.innerHTML = "";
 
   list.forEach(n=>{
-    const btn=document.createElement("button");
-    btn.textContent=n;
-    btn.onclick=()=>checkAnswer(n);
+    const btn = document.createElement("button");
+    btn.textContent = n;
+    btn.onclick = ()=>checkAnswer(n);
     area.appendChild(btn);
   });
 }
 
 function checkAnswer(value){
-  if(locked)return;
-  locked=true;
-  const q=questions[current];
-  const feedback=document.getElementById("feedback");
+  if(locked) return;
+  locked = true;
 
-  if(value===q.answer){
+  const q = questions[current];
+  const answer = getAnswer(q.question_text);
+
+  if(value === answer){
     correct++;
-    feedback.textContent="เก่งมาก! ⭐ ถูกต้องค่ะ";
-    feedback.style.color="#159b69";
+    document.getElementById("feedback").textContent =
+      "เก่งมาก! ⭐ ถูกต้องค่ะ";
   }else{
-    feedback.textContent=`ไม่เป็นไรนะ คำตอบคือ ${q.answer} 💗`;
-    feedback.style.color="#e27b85";
+    document.getElementById("feedback").textContent =
+      `ไม่เป็นไรนะ คำตอบคือ ${answer} 💗`;
   }
+
+  answers.push({
+    question_id:q.id,
+    answer:value
+  });
+
+  document.querySelectorAll("#answers button").forEach(b=>{
+    b.disabled = true;
+  });
 
   setTimeout(()=>{
     current++;
-    if(current<10){
+    if(current < 10){
       showQuestion();
     }else{
       finishGame();
     }
-  },1000);
+  },900);
 }
 
-function finishGame(){
-  const earned=correct;
-  points+=earned;
-  document.getElementById("points").textContent=points;
-  document.getElementById("bar").style.width="100%";
-  document.getElementById("game").classList.add("hidden");
-  document.getElementById("result").classList.remove("hidden");
-  document.getElementById("summary").textContent=
+async function finishGame(){
+  document.getElementById("bar").style.width = "100%";
+  document.getElementById("summary").textContent =
     `ตอบถูก ${correct} จาก 10 ข้อ`;
-  document.getElementById("
+
+  document.getElementById("earned").textContent =
+    "กำลังบันทึกคะแนน...";
+
+  show("result");
+
+  const {data,error} = await db.rpc(
+    "submit_math_quiz",
+    {
+      p_game_id:GAME_ID,
+      p_answers:answers
+    }
+  );
+
+  if(error){
+    document.getElementById("earned").textContent =
+      "บันทึกคะแนนไม่สำเร็จ: " + error.message;
+    return;
+  }
+
+  document.getElementById("earned").textContent =
+    `ได้รับ ${data[0].points_earned} ⭐ คะแนน`;
+
+  await loadProfile();
+  show("result");
+}
+
+function goHome(){
+  show("home");
+}
+
+db.auth.getSession().then(({data})=>{
+  if(data.session){
+    loadProfile();
+  }else{
+    show("login");
+  }
+});
+</script>
+</body>
+</html>
