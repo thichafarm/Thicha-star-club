@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Thicha Star Club</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;font-family:Arial,sans-serif;
+  background:linear-gradient(135deg,#e8f3ff,#fff3fa);
+  color:#26345b;min-height:100vh;padding:20px;
+}
+.container{max-width:650px;margin:auto}
+.card{
+  background:white;border-radius:25px;padding:25px;
+  margin:15px 0;box-shadow:0 8px 25px #9db5d633;
+}
+h1{text-align:center;color:#526bd8;margin:10px}
+h2{text-align:center}
+.subtitle{text-align:center;color:#7885a8}
+.stars{
+  text-align:center;background:#fff5cf;
+  border-radius:18px;padding:15px;font-size:22px;
+}
+button{
+  border:0;border-radius:15px;padding:14px 20px;
+  font-size:18px;font-weight:bold;cursor:pointer;
+  background:#647ce8;color:white;margin:6px;
+}
+button:disabled{opacity:.5}
+.main-btn{width:100%;margin-top:15px}
+.question{
+  font-size:42px;font-weight:bold;text-align:center;
+  padding:30px 5px;color:#536bd5;
+}
+.answers{
+  display:grid;grid-template-columns:1fr 1fr;gap:12px;
+}
+.answers button{background:#e9efff;color:#4056b5;font-size:26px}
+.answers button:active{background:#cbd8ff}
+.progress{
+  height:12px;background:#e7eaf5;border-radius:20px;
+  overflow:hidden;margin:15px 0;
+}
+.bar{height:100%;width:0;background:#65c9a5}
+.hidden{display:none}
+.message{text-align:center;font-size:20px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="card">
+    <h1>🌟 Thicha Star Club 🌟</h1>
+    <p class="subtitle">สนุกกับการเรียนรู้ เก็บดาว แลกรางวัล</p>
+    <div class="stars">
+      ⭐ คะแนนสะสม <strong id="points">0</strong> คะแนน
+    </div>
+  </div>
+
+  <div class="card" id="home">
+    <h2>สวัสดีค่ะ น้องธิชา 💖</h2>
+    <p class="message">พร้อมเล่นเกมคณิตศาสตร์หรือยังเอ่ย?</p>
+    <p class="subtitle">เกมบวก–ลบเลข 1–20 จำนวน 10 ข้อ</p>
+    <button class="main-btn" onclick="startGame()">
+      🎮 เริ่มเล่นเกม
+    </button>
+  </div>
+
+  <div class="card hidden" id="game">
+    <p class="subtitle" id="number">ข้อ 1 จาก 10</p>
+    <div class="progress"><div class="bar" id="bar"></div></div>
+    <div class="question" id="question">5 + 3 = ?</div>
+    <div class="answers" id="answers"></div>
+    <p class="message" id="feedback"></p>
+  </div>
+
+  <div class="card hidden" id="result">
+    <h2>🎉 เก่งมากเลยธิชา!</h2>
+    <p class="message" id="summary"></p>
+    <p class="message" id="earned"></p>
+    <button class="main-btn" onclick="startGame()">
+      🔄 เล่นอีกครั้ง
+    </button>
+    <button class="main-btn" onclick="goHome()">
+      🏠 กลับหน้าหลัก
+    </button>
+  </div>
+
+</div>
+
+<script>
+let questions=[];
+let current=0;
+let correct=0;
+let points=0;
+let locked=false;
+
+function makeQuestion(){
+  const add=Math.random()<0.5;
+  let a,b,answer,sign;
+
+  if(add){
+    a=Math.floor(Math.random()*11)+1;
+    b=Math.floor(Math.random()*(20-a))+1;
+    answer=a+b;
+    sign="+";
+  }else{
+    a=Math.floor(Math.random()*19)+2;
+    b=Math.floor(Math.random()*(a-1))+1;
+    answer=a-b;
+    sign="−";
+  }
+  return {text:`${a} ${sign} ${b} = ?`,answer};
+}
+
+function startGame(){
+  questions=Array.from({length:10},makeQuestion);
+  current=0;
+  correct=0;
+  locked=false;
+  document.getElementById("home").classList.add("hidden");
+  document.getElementById("result").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  showQuestion();
+}
+
+function showQuestion(){
+  locked=false;
+  const q=questions[current];
+  document.getElementById("number").textContent=
+    `ข้อ ${current+1} จาก 10`;
+  document.getElementById("bar").style.width=
+    `${current*10}%`;
+  document.getElementById("question").textContent=q.text;
+  document.getElementById("feedback").textContent="";
+
+  let choices=new Set([q.answer]);
+  while(choices.size<4){
+    let n=q.answer+Math.floor(Math.random()*9)-4;
+    if(n>=0 && n<=20) choices.add(n);
+  }
+
+  const list=[...choices].sort(()=>Math.random()-.5);
+  const area=document.getElementById("answers");
+  area.innerHTML="";
+
+  list.forEach(n=>{
+    const btn=document.createElement("button");
+    btn.textContent=n;
+    btn.onclick=()=>checkAnswer(n);
+    area.appendChild(btn);
+  });
+}
+
+function checkAnswer(value){
+  if(locked)return;
+  locked=true;
+  const q=questions[current];
+  const feedback=document.getElementById("feedback");
+
+  if(value===q.answer){
+    correct++;
+    feedback.textContent="เก่งมาก! ⭐ ถูกต้องค่ะ";
+    feedback.style.color="#159b69";
+  }else{
+    feedback.textContent=`ไม่เป็นไรนะ คำตอบคือ ${q.answer} 💗`;
+    feedback.style.color="#e27b85";
+  }
+
+  setTimeout(()=>{
+    current++;
+    if(current<10){
+      showQuestion();
+    }else{
+      finishGame();
+    }
+  },1000);
+}
+
+function finishGame(){
+  const earned=correct;
+  points+=earned;
+  document.getElementById("points").textContent=points;
+  document.getElementById("bar").style.width="100%";
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("result").classList.remove("hidden");
+  document.getElementById("summary").textContent=
+    `ตอบถูก ${correct} จาก 10 ข้อ`;
+  document.getElementById("earned").textContent=
+    `ได้รับ ${earned} ⭐ คะแนน`;
+}
+
+function goHome(){
+  document.getElementById("result").classList.add("hidden");
+  document.getElementById("home").classList.remove("hidden");
+}
+</script>
+</body>
+</html>
